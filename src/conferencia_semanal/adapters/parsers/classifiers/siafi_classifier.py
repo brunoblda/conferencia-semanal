@@ -1,11 +1,15 @@
-import pandas as pd
-from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import DiagnosticoClassifier
-
 from decimal import Decimal
 
+import pandas as pd
+
+from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
+    DiagnosticoClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
+    data_regex_application_siafi,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
 
-from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import data_regex_application_siafi
 
 class SiafiClassifier:
     def __init__(self, diagnostico: DiagnosticoClassifier, diagnosticar: bool = False):
@@ -22,7 +26,7 @@ class SiafiClassifier:
             "PTRES": (0, PTRES_pattern),
             "pi": (1, pi_pattern),
             "elemento": (2, elemento_pattern),
-            "total": (2, total_pattern)
+            "total": (2, total_pattern),
         }
 
         data_regex_applied = data_regex_application_siafi(data, patterns)
@@ -49,7 +53,11 @@ class SiafiClassifier:
             if pd.notna(row["pi"]) and current_ptres is not None:
                 current_pi = self._registrar_pi(current_ptres, indice, row)
 
-            if pd.notna(row["total"]) and current_pi is not None and current_ptres is not None:
+            if (
+                pd.notna(row["total"])
+                and current_pi is not None
+                and current_ptres is not None
+            ):
                 self._registrar_total_pi(current_ptres, current_pi, indice, row)
 
             if pd.notna(row["elemento"]) and current_pi is not None:
@@ -81,12 +89,13 @@ class SiafiClassifier:
 
             return pi
 
-    def _registrar_total_pi(self, current_ptres: dict, current_pi: dict, indice: int, row: pd.Series) -> None:
+    def _registrar_total_pi(
+        self, current_ptres: dict, current_pi: dict, indice: int, row: pd.Series
+    ) -> None:
         valor_pi = Decimal(row[3]) if pd.notna(row[3]) else Decimal("0")
         current_pi["valor"] = valor_pi
 
         current_ptres["valor"] += valor_pi
-
 
     def _registrar_elemento(self, current_pi: dict, indice: int, row: pd.Series):
         valor = row[3] if pd.notna(row[3]) else Decimal("0")
@@ -94,10 +103,8 @@ class SiafiClassifier:
         current_pi["elementos"].append({row["elemento"]: elemento})
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal|None) -> dict:
-         return {
+    def _registro(indice: int, valor: Decimal | None) -> dict:
+        return {
             "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0")
+            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
         }
-
-

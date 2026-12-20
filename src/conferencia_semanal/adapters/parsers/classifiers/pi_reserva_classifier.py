@@ -1,17 +1,19 @@
 import re
-
-import pandas as pd
-from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import DiagnosticoClassifier
-from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
-
-from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import data_regex_application
-
 from decimal import Decimal
 
+import pandas as pd
+
+from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
+    DiagnosticoClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
+    data_regex_application,
+)
+from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
+
+
 class PiReservaClassifier:
-    def __init__(
-        self, diagnostico: DiagnosticoClassifier, diagnosticar: bool = False
-    ):
+    def __init__(self, diagnostico: DiagnosticoClassifier, diagnosticar: bool = False):
         self.diagnostico = diagnostico
         self.diagnosticar = diagnosticar
         self.tipo = TipoTabela.PLANO_INTERNO_RESERVA
@@ -60,12 +62,19 @@ class PiReservaClassifier:
             texto = row[0]
             valor = row[1]
 
-            if pd.notna(valor) and current_elemento is not None and isinstance(texto, str) and texto.strip():
+            if (
+                pd.notna(valor)
+                and current_elemento is not None
+                and isinstance(texto, str)
+                and texto.strip()
+            ):
                 self._registrar_item(current_elemento, indice, row)
 
         return qdd
 
-    def _registrar_ptres(self, qdd: dict, data: pd.DataFrame, indice: int, row: pd.Series):
+    def _registrar_ptres(
+        self, qdd: dict, data: pd.DataFrame, indice: int, row: pd.Series
+    ):
         proximo_indice = indice + 1
         indice_anterior = indice - 1
         texto = row[0]
@@ -78,7 +87,9 @@ class PiReservaClassifier:
         elif pd.notna(data.at[proximo_indice, 1]):
             valor = data.at[proximo_indice, 1]
         else:
-            raise ValueError(f"PTRES {codigo} sem valor na linha {indice} e nas linhas vizinhas.")
+            raise ValueError(
+                f"PTRES {codigo} sem valor na linha {indice} e nas linhas vizinhas."
+            )
 
         if pd.notna(row["PO"]):
             match = re.search(r"^(.*)\s+-\s+\d+$", texto)
@@ -104,7 +115,6 @@ class PiReservaClassifier:
 
         return ptres
 
-
     def _registrar_elemento(self, ptres: dict, indice: int, row: pd.Series):
         valor = row[1]
         elemento = {**self._registro(indice, valor), "itens": []}
@@ -118,17 +128,16 @@ class PiReservaClassifier:
         elemento["itens"].append({row[0]: item})
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal|None) -> dict:
-         return {
+    def _registro(indice: int, valor: Decimal | None) -> dict:
+        return {
             "indices": [indice],
             "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
         }
 
     @staticmethod
-    def _registro_ptres(indice: int, valor: Decimal|None, nome: str) -> dict:
+    def _registro_ptres(indice: int, valor: Decimal | None, nome: str) -> dict:
         return {
             "indices": [indice],
             "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
-            "nome": nome
+            "nome": nome,
         }
-

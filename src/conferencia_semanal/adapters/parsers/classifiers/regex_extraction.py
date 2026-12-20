@@ -10,6 +10,7 @@ def data_regex_application(data: pd.DataFrame, patterns: dict) -> pd.DataFrame:
         data_copy.loc[index, list(valores.keys())] = list(valores.values())
     return data_copy
 
+
 def _search_patterns_in_cell(celula: object, patterns: dict) -> dict:
     if not isinstance(celula, str):
         return dict.fromkeys(patterns)
@@ -21,6 +22,7 @@ def _search_patterns_in_cell(celula: object, patterns: dict) -> dict:
 
     return result
 
+
 def data_regex_application_siafi(data: pd.DataFrame, patterns: dict) -> pd.DataFrame:
     data_copy = data.copy()
     for index, row in data_copy.iterrows():
@@ -31,6 +33,8 @@ def data_regex_application_siafi(data: pd.DataFrame, patterns: dict) -> pd.DataF
                 continue
 
             match_pattern = re.search(pattern, celula)
-            data_copy.loc[index, key] = str(match_pattern.group(1)) if match_pattern else None
+            data_copy.loc[index, key] = (
+                str(match_pattern.group(1)) if match_pattern else None
+            )
 
     return data_copy

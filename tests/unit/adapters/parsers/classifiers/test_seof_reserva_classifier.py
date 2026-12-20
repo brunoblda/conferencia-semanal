@@ -46,13 +46,13 @@ def test_agrupa_itens_pela_natureza_dentro_do_bloco(tmp_path):
     assert defesa["elementos"] == [
         {
             "3.3.90.00.00": {
-                "indice": 8,
+                "indices": [8],
                 "valor": Decimal("25.00"),
                 "itens": [
-                    {"reserva técnica": {"indice": 8, "valor": Decimal("20.00")}},
+                    {"reserva técnica": {"indices": [8], "valor": Decimal("20.00")}},
                     {
                         "reserva técnica - fonte 3050": {
-                            "indice": 12,
+                            "indices": [12],
                             "valor": Decimal("5.00"),
                         }
                     },
@@ -61,10 +61,10 @@ def test_agrupa_itens_pela_natureza_dentro_do_bloco(tmp_path):
         },
         {
             "4.4.90.00.00": {
-                "indice": 11,
+                "indices": [11],
                 "valor": Decimal("0.00"),
                 "itens": [
-                    {"RESERVA TÉCNICA": {"indice": 11, "valor": Decimal("0.00")}}
+                    {"RESERVA TÉCNICA": {"indices": [11], "valor": Decimal("0.00")}}
                 ],
             }
         },

@@ -13,8 +13,12 @@ from conferencia_semanal.adapters.parsers.classifiers.seof_classifier import (
 from conferencia_semanal.adapters.parsers.classifiers.seof_reserva_classifier import (
     SeofReservaClassifier,
 )
-from conferencia_semanal.adapters.parsers.classifiers.siafi_classifier import SiafiClassifier
-from conferencia_semanal.adapters.parsers.classifiers.siafi_reserva_classifier import SiafiReservaClassifier
+from conferencia_semanal.adapters.parsers.classifiers.siafi_classifier import (
+    SiafiClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.siafi_reserva_classifier import (
+    SiafiReservaClassifier,
+)
 from conferencia_semanal.adapters.preprocessors.dados_preprocessor import (
     DadosPreprocessor,
 )
@@ -148,7 +152,6 @@ def main() -> None:
     SiafiReservaClassifier(diagnostico_classifier, diagnosticar).executar(
         dados_pi_siafi_reserva_preprocessado
     )
-
 
 
 if __name__ == "__main__":

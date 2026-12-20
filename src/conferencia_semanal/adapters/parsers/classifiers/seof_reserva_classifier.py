@@ -1,8 +1,7 @@
+import re
 from decimal import Decimal
 
 import pandas as pd
-
-import re
 
 from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
     DiagnosticoClassifier,
@@ -23,7 +22,7 @@ class SeofReservaClassifier:
         # A natureza da despesa aparece no fim da descrição de cada item.
         natureza = r"[0-9]\.[0-9]\.[0-9]{2}\.[0-9]{2}\.0{1,2}"
         patterns = {
-            "despesas_correntes": r"^\s*(Despesas\s+Correntes)\s*$",
+            "despesas_correntes": r"(?i)^\s*(Despesas?\s+Correntes?)\s*$",
             "elemento": rf"(?<=\s)({natureza})\s*$",
             "item": rf"^\s*(\S.*?)\s+{natureza}\s*$",
         }
@@ -64,14 +63,19 @@ class SeofReservaClassifier:
         upper_pattern = r"^[A-ZÀ-ÖØ-Þ0-9\s._-]+$"
 
         for indice_anterior in (ultimo_indice, penultimo_indice):
-            if (not isinstance(data.iloc[indice_anterior, 0], str)
-                or not isinstance(data.iloc[indice_anterior, 1], Decimal)):
+            if indice_anterior not in data.index:
                 continue
-            texto_anterior = data.iloc[indice_anterior, 0].strip()
-            is_upper = re.fullmatch(upper_pattern, texto_anterior)
-            if is_upper:
+            texto_anterior = data.at[indice_anterior, 0]
+            valor_anterior = data.at[indice_anterior, 1]
+            if not isinstance(texto_anterior, str) or not isinstance(
+                valor_anterior, Decimal
+            ):
+                continue
+            texto_anterior = texto_anterior.strip()
+            if re.fullmatch(upper_pattern, texto_anterior):
                 texto = texto_anterior
-                valor = data.iloc[indice_anterior, 1]
+                valor = valor_anterior
+                break
 
         ptres = {**self._registro(indice, valor), "elementos": []}
         qdd[texto] = ptres
@@ -87,9 +91,9 @@ class SeofReservaClassifier:
 
         for elemento_dict in ptres["elementos"]:
             if codigo in elemento_dict:
-                    elemento_dict[codigo]["valor"] += valor
-                    elemento = elemento_dict[codigo]
-                    return elemento
+                elemento_dict[codigo]["valor"] += valor
+                elemento = elemento_dict[codigo]
+                return elemento
 
         elemento = {**registro, "itens": []}
         ptres["elementos"].append({codigo: elemento})
@@ -102,8 +106,8 @@ class SeofReservaClassifier:
         elemento["itens"].append({row["item"]: item})
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal|None) -> dict:
-         return {
+    def _registro(indice: int, valor: Decimal | None) -> dict:
+        return {
             "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0")
+            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
         }

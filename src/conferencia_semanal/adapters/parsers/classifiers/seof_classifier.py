@@ -73,7 +73,9 @@ class SeofClassifier:
     def _registrar_item(self, elemento: dict, indice: int, row: pd.Series) -> None:
         valor = Decimal(row[1]) if pd.notna(row[1]) else Decimal("0")
 
-        if row["item"] in [list(item_dict.keys())[0] for item_dict in elemento["itens"]]:
+        if row["item"] in [
+            list(item_dict.keys())[0] for item_dict in elemento["itens"]
+        ]:
             for item_dict in elemento["itens"]:
                 if row["item"] in item_dict:
                     item_dict[row["item"]]["indices"].append(indice)

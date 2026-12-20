@@ -1,21 +1,33 @@
-import pandas as pd
-from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import DiagnosticoClassifier
-
 from decimal import Decimal
 
+import pandas as pd
+
+from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
+    DiagnosticoClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
+    data_regex_application,
+)
+from conferencia_semanal.application.dto.qdd_extraido_dto import (
+    ElementoExtraidoDTO,
+    ItemExtraidoDTO,
+    PlanoInternoExtraidoDTO,
+    PtresExtraidoDTO,
+    QDDExtraidoDTO,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
-from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import data_regex_application
+from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
+    CodigoNaturezaDespesa,
+)
 
 
 class PiClassifier:
-    def __init__(
-        self, diagnostico: DiagnosticoClassifier, diagnosticar: bool = False
-    ):
+    def __init__(self, diagnostico: DiagnosticoClassifier, diagnosticar: bool = False):
         self.diagnostico = diagnostico
         self.diagnosticar = diagnosticar
         self.tipo = TipoTabela.PLANO_INTERNO
 
-    def executar(self, data: pd.DataFrame) -> dict:
+    def executar(self, data: pd.DataFrame) -> QDDExtraidoDTO:
         PTRES_pattern = r"([0-9]{6})"
         pi_pattern = r"^(?!PO)(?=.{1,11} - )([A-Z0-9]+(?:[- ][A-Z0-9]+)*) - "
         elemento_pattern = r"([0-9]\.[0-9]\.[0-9]{2}\.[0-9]{2}\.00)"
@@ -24,25 +36,25 @@ class PiClassifier:
             "PTRES": PTRES_pattern,
             "pi": pi_pattern,
             "elemento": elemento_pattern,
-            "item": item_pattern
+            "item": item_pattern,
         }
 
         data_regex_applied = data_regex_application(data, patterns)
 
-        qdd_dict = self._QDD_dict(data_regex_applied)
+        qdd = self._montar_qdd(data_regex_applied)
 
         if self.diagnosticar:
             self.diagnostico.executar_regex(data_regex_applied, self.tipo)
-            self.diagnostico.executar_dict(qdd_dict, self.tipo)
+            self.diagnostico.executar_dict(qdd, self.tipo)
 
-        return qdd_dict
+        return qdd
 
-    def _QDD_dict(self, data: pd.DataFrame) -> dict:
+    def _montar_qdd(self, data: pd.DataFrame) -> QDDExtraidoDTO:
 
-        qdd = {}
-        current_ptres = None
-        current_pi = None
-        current_elemento = None
+        qdd = QDDExtraidoDTO()
+        current_ptres: PtresExtraidoDTO | None = None
+        current_pi: PlanoInternoExtraidoDTO | None = None
+        current_elemento: ElementoExtraidoDTO | None = None
 
         for indice, row in data.iterrows():
             if pd.notna(row["PTRES"]):
@@ -61,7 +73,9 @@ class PiClassifier:
 
         return qdd
 
-    def _registrar_ptres(self, qdd: dict, data: pd.DataFrame, indice: int, row: pd.Series):
+    def _registrar_ptres(
+        self, qdd: QDDExtraidoDTO, data: pd.DataFrame, indice: int, row: pd.Series
+    ) -> PtresExtraidoDTO:
         valor = row[1]
         proximo_indice = indice + 1
         indice_anterior = indice - 1
@@ -72,34 +86,51 @@ class PiClassifier:
             if indice_vizinho in data.index:
                 valor = data.at[indice_vizinho, 1]
 
-        ptres = {**self._registro(indice, valor), "PIs": []}
-        qdd[row["PTRES"]] = ptres
+        ptres = PtresExtraidoDTO(
+            codigo=row["PTRES"],
+            valor=self._converter_valor(valor),
+            indices=[indice],
+        )
+        qdd.ptres[ptres.codigo] = ptres
 
         return ptres
 
-    def _registrar_pi(self, ptres: dict, indice: int, row: pd.Series):
-        valor = row[1] if pd.notna(row[1]) else Decimal("0")
-        pi = {**self._registro(indice, valor), "elementos": []}
-        ptres["PIs"].append({row["pi"]: pi})
+    def _registrar_pi(
+        self, ptres: PtresExtraidoDTO, indice: int, row: pd.Series
+    ) -> PlanoInternoExtraidoDTO:
+        pi = PlanoInternoExtraidoDTO(
+            codigo=row["pi"],
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        ptres.PIs.append(pi)
 
         return pi
 
-    def _registrar_elemento(self, pi: dict, indice: int, row: pd.Series):
-        valor = row[1] if pd.notna(row[1]) else Decimal("0")
-        elemento = {**self._registro(indice, valor), "itens": []}
-        pi["elementos"].append({row["elemento"]: elemento})
+    def _registrar_elemento(
+        self, pi: PlanoInternoExtraidoDTO, indice: int, row: pd.Series
+    ) -> ElementoExtraidoDTO:
+        elemento = ElementoExtraidoDTO(
+            codigo=CodigoNaturezaDespesa(row["elemento"]),
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        pi.elementos.append(elemento)
 
         return elemento
 
-    def _registrar_item(self, elemento: dict, indice: int, row: pd.Series):
-        valor = row[1] if pd.notna(row[1]) else Decimal("0")
-
-        item = {**self._registro(indice, valor)}
-        elemento["itens"].append({row["item"]: item})
+    def _registrar_item(
+        self, elemento: ElementoExtraidoDTO, indice: int, row: pd.Series
+    ) -> None:
+        item = ItemExtraidoDTO(
+            codigo=row["item"],
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        elemento.itens.append(item)
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal|None) -> dict:
-         return {
-            "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0")
-        }
+    def _converter_valor(valor: Decimal | str | int | float | None) -> Decimal:
+        if valor is None or pd.isna(valor):
+            return Decimal("0")
+        return Decimal(valor)

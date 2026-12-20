@@ -1,11 +1,15 @@
-import pandas as pd
-from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import DiagnosticoClassifier
-
 from decimal import Decimal
 
+import pandas as pd
+
+from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
+    DiagnosticoClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
+    data_regex_application_siafi,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
 
-from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import data_regex_application_siafi
 
 class SiafiReservaClassifier:
     def __init__(self, diagnostico: DiagnosticoClassifier, diagnosticar: bool):
@@ -23,7 +27,7 @@ class SiafiReservaClassifier:
             "PTRES": (0, PTRES_pattern),
             "menos_8": (1, menos_8_pattern),
             "elemento": (2, elemento_pattern),
-            "total": (2, total_pattern)
+            "total": (2, total_pattern),
         }
 
         data_regex_applied = data_regex_application_siafi(dados, patterns)
@@ -71,9 +75,8 @@ class SiafiReservaClassifier:
         current_ptres["valor"] = valor_total
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal|None) -> dict:
-         return {
+    def _registro(indice: int, valor: Decimal | None) -> dict:
+        return {
             "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0")
+            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
         }
-

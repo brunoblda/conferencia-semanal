@@ -1,10 +1,19 @@
-from pathlib import Path
+import json
+from dataclasses import fields, is_dataclass
 from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
-import json
 
+from conferencia_semanal.application.dto.qdd_extraido_dto import (
+    PlanoInternoExtraidoDTO,
+    PtresExtraidoDTO,
+    QDDExtraidoDTO,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
+from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
+    CodigoNaturezaDespesa,
+)
 
 
 class DiagnosticoClassifier:
@@ -16,12 +25,34 @@ class DiagnosticoClassifier:
         path_arquivo.parent.mkdir(parents=True, exist_ok=True)
         dados.to_csv(path_arquivo, index=False)
 
-    def executar_dict(self, qdd: dict, tipo_tabela: TipoTabela) -> None:
-        with open(self.path_diagnostico / f"dados-dict-{tipo_tabela}.json", "w", encoding="utf-8") as arquivo:
-            json.dump(qdd, arquivo, ensure_ascii=False, indent=2, default=self._serializar_valor)
+    def executar_dict(
+        self, qdd: dict | QDDExtraidoDTO, tipo_tabela: TipoTabela
+    ) -> None:
+        with open(
+            self.path_diagnostico / f"dados-dict-{tipo_tabela}.json",
+            "w",
+            encoding="utf-8",
+        ) as arquivo:
+            json.dump(
+                qdd,
+                arquivo,
+                ensure_ascii=False,
+                indent=2,
+                default=self._serializar_valor,
+            )
 
-    def _serializar_valor(self, valor: object) -> str:
+    def _serializar_valor(self, valor: object) -> str | dict:
+        if isinstance(valor, CodigoNaturezaDespesa):
+            return valor.valor
+        if is_dataclass(valor) and not isinstance(valor, type):
+            dados = {campo.name: getattr(valor, campo.name) for campo in fields(valor)}
+            if isinstance(valor, PtresExtraidoDTO):
+                dados["PIs"] = [{pi.codigo: pi} for pi in valor.PIs]
+            elif isinstance(valor, PlanoInternoExtraidoDTO):
+                dados["elementos"] = [
+                    {elemento.codigo.valor: elemento} for elemento in valor.elementos
+                ]
+            return dados
         if isinstance(valor, Decimal):
             return str(valor)
         return str(valor) if valor is not None else ""
-
