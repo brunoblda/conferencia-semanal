@@ -36,7 +36,14 @@ class DadosPreprocessor:
         return tabela_preprocessada
 
     def _preprocess_pi(self, tabela: pd.DataFrame) -> pd.DataFrame:
-        coluna_monetaria = 2
+        coluna_textual = 0
+        coluna_monetaria = 1
+        tabela[coluna_textual] = tabela[coluna_textual].map(
+            self._transforma_soft_hyphen_em_traco
+        )
+        tabela[coluna_monetaria] = tabela[coluna_monetaria].map(
+            self._transforma_soft_hyphen_em_traco
+        )
         tabela[coluna_monetaria] = tabela[coluna_monetaria].map(
             self._transforma_texto_em_decimal
         )
@@ -71,7 +78,14 @@ class DadosPreprocessor:
         return tabela
 
     def _preprocess_pi_reserva(self, tabela: pd.DataFrame) -> pd.DataFrame:
+        coluna_textual = 0
         coluna_monetaria = 1
+        tabela[coluna_textual] = tabela[coluna_textual].map(
+            self._transforma_soft_hyphen_em_traco
+        )
+        tabela[coluna_monetaria] = tabela[coluna_monetaria].map(
+            self._transforma_soft_hyphen_em_traco
+        )
         tabela[coluna_monetaria] = tabela[coluna_monetaria].map(
             self._transforma_texto_em_decimal
         )
@@ -108,6 +122,9 @@ class DadosPreprocessor:
     @staticmethod
     def _transforma_texto_em_decimal(celula: object) -> object | Decimal:
         if isinstance(celula, str):
+            if not celula.strip():
+                return None
+
             celula_formatada = (
                 celula.replace(" ", "").replace(".", "").replace(",", ".").strip()
             )
@@ -130,4 +147,10 @@ class DadosPreprocessor:
             return celula
         if isinstance(celula, (int, float, Decimal)):
             return str(int(celula))
+        return celula
+
+    @staticmethod
+    def _transforma_soft_hyphen_em_traco(celula: object) -> object:
+        if isinstance(celula, str):
+            return celula.replace("\u00ad", "-")
         return celula

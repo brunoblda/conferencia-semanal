@@ -2,9 +2,9 @@ from enum import StrEnum
 
 
 class TipoTabela(StrEnum):
-    PLANO_INTERNO = "plano_interno"
-    SEOF = "seof"
-    SIAFI = "siafi"
-    PLANO_INTERNO_RESERVA = "plano_interno_reserva"
-    SEOF_RESERVA = "seof_reserva"
-    SIAFI_RESERVA = "siafi_reserva"
+    PLANO_INTERNO = "PI"
+    SEOF = "SEOF"
+    SIAFI = "SIAFI"
+    PLANO_INTERNO_RESERVA = "PI_RESERVA"
+    SEOF_RESERVA = "SEOF_RESERVA"
+    SIAFI_RESERVA = "SIAFI_RESERVA"

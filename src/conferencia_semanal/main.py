@@ -1,5 +1,20 @@
 from pathlib import Path
 
+from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier import (
+    DiagnosticoClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.pi_classifier import PiClassifier
+from conferencia_semanal.adapters.parsers.classifiers.pi_reserva_classifier import (
+    PiReservaClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.seof_classifier import (
+    SeofClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.seof_reserva_classifier import (
+    SeofReservaClassifier,
+)
+from conferencia_semanal.adapters.parsers.classifiers.siafi_classifier import SiafiClassifier
+from conferencia_semanal.adapters.parsers.classifiers.siafi_reserva_classifier import SiafiReservaClassifier
 from conferencia_semanal.adapters.preprocessors.dados_preprocessor import (
     DadosPreprocessor,
 )
@@ -34,9 +49,10 @@ def main() -> None:
 
     print("Hello from conferencia-semanal!")
 
-    path_entrada_pdf = Path("tests/dados/2026-08-29/")
+    path_entrada_pdf = Path("tests/dados/2026-11-30/")
     path_diagnostico_reader = Path("diagnostico/reader/")
     path_diagnostico_preprocessor = Path("diagnostico/preprocessor/")
+    path_diagnostico_classifier = Path("diagnostico/parser/classifier/")
     diagnosticar = True
 
     pi_pdf = "pi.pdf"
@@ -113,6 +129,26 @@ def main() -> None:
     dados_pi_reserva_preprocessado.head()
     dados_pi_seof_reserva_preprocessado.head()
     dados_pi_siafi_reserva_preprocessado.head()
+
+    diagnostico_classifier = DiagnosticoClassifier(path_diagnostico_classifier)
+
+    PiClassifier(diagnostico_classifier, diagnosticar).executar(dados_pi_preprocessado)
+    SeofClassifier(diagnostico_classifier, diagnosticar).executar(
+        dados_pi_seof_preprocessado
+    )
+    PiReservaClassifier(diagnostico_classifier, diagnosticar).executar(
+        dados_pi_reserva_preprocessado
+    )
+    SeofReservaClassifier(diagnostico_classifier, diagnosticar).executar(
+        dados_pi_seof_reserva_preprocessado
+    )
+    SiafiClassifier(diagnostico_classifier, diagnosticar).executar(
+        dados_pi_siafi_preprocessado
+    )
+    SiafiReservaClassifier(diagnostico_classifier, diagnosticar).executar(
+        dados_pi_siafi_reserva_preprocessado
+    )
+
 
 
 if __name__ == "__main__":
