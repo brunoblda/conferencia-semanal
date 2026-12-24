@@ -40,3 +40,17 @@ class PtresExtraidoDTO:
 @dataclass
 class QDDExtraidoDTO:
     ptres: dict[str, PtresExtraidoDTO] = field(default_factory=dict)
+
+
+@dataclass
+class PtresReservaExtraidoDTO:
+    codigo: str
+    valor: Decimal
+    indices: list[int]
+    nome: str | None = None
+    elementos: list[ElementoExtraidoDTO] = field(default_factory=list)
+
+
+@dataclass
+class QDDReservaExtraidoDTO:
+    ptres: dict[str, PtresReservaExtraidoDTO] = field(default_factory=dict)

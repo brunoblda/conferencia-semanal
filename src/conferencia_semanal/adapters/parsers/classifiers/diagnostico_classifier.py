@@ -8,7 +8,9 @@ import pandas as pd
 from conferencia_semanal.application.dto.qdd_extraido_dto import (
     PlanoInternoExtraidoDTO,
     PtresExtraidoDTO,
+    PtresReservaExtraidoDTO,
     QDDExtraidoDTO,
+    QDDReservaExtraidoDTO,
 )
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
 from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
@@ -26,7 +28,9 @@ class DiagnosticoClassifier:
         dados.to_csv(path_arquivo, index=False)
 
     def executar_dict(
-        self, qdd: dict | QDDExtraidoDTO, tipo_tabela: TipoTabela
+        self,
+        qdd: dict | QDDExtraidoDTO | QDDReservaExtraidoDTO,
+        tipo_tabela: TipoTabela,
     ) -> None:
         with open(
             self.path_diagnostico / f"dados-dict-{tipo_tabela}.json",
@@ -48,7 +52,7 @@ class DiagnosticoClassifier:
             dados = {campo.name: getattr(valor, campo.name) for campo in fields(valor)}
             if isinstance(valor, PtresExtraidoDTO):
                 dados["PIs"] = [{pi.codigo: pi} for pi in valor.PIs]
-            elif isinstance(valor, PlanoInternoExtraidoDTO):
+            elif isinstance(valor, (PlanoInternoExtraidoDTO, PtresReservaExtraidoDTO)):
                 dados["elementos"] = [
                     {elemento.codigo.valor: elemento} for elemento in valor.elementos
                 ]
