@@ -8,7 +8,17 @@ from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier imp
 from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
     data_regex_application,
 )
+from conferencia_semanal.application.dto.qdd_extraido_dto import (
+    ElementoExtraidoDTO,
+    ItemExtraidoDTO,
+    PlanoInternoExtraidoDTO,
+    PtresExtraidoDTO,
+    QDDExtraidoDTO,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
+from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
+    CodigoNaturezaDespesa,
+)
 
 
 class SeofClassifier:
@@ -17,7 +27,7 @@ class SeofClassifier:
         self.diagnosticar = diagnosticar
         self.tipo = TipoTabela.SEOF
 
-    def executar(self, data: pd.DataFrame) -> dict:
+    def executar(self, data: pd.DataFrame) -> QDDExtraidoDTO:
         # No SEOF, PTRES e elementos têm seis dígitos. Elementos começam por 3 ou 4.
         patterns = {
             "ptres": r"^(?![34])([0-9]{6}) - ",
@@ -27,7 +37,7 @@ class SeofClassifier:
         }
 
         data_regex_applied = data_regex_application(data, patterns)
-        qdd = self._QDD_dict(data_regex_applied)
+        qdd = self._montar_qdd(data_regex_applied)
 
         if self.diagnosticar:
             self.diagnostico.executar_regex(data_regex_applied, self.tipo)
@@ -35,11 +45,11 @@ class SeofClassifier:
 
         return qdd
 
-    def _QDD_dict(self, data: pd.DataFrame) -> dict:
-        qdd = {}
-        current_ptres = None
-        current_pi = None
-        current_elemento = None
+    def _montar_qdd(self, data: pd.DataFrame) -> QDDExtraidoDTO:
+        qdd = QDDExtraidoDTO()
+        current_ptres: PtresExtraidoDTO | None = None
+        current_pi: PlanoInternoExtraidoDTO | None = None
+        current_elemento: ElementoExtraidoDTO | None = None
 
         for indice, row in data.iterrows():
             if pd.notna(row["ptres"]):
@@ -55,39 +65,59 @@ class SeofClassifier:
 
         return qdd
 
-    def _registrar_ptres(self, qdd: dict, indice: int, row: pd.Series) -> dict:
-        ptres = {**self._registro(indice, row[1]), "PIs": []}
-        qdd[row["ptres"]] = ptres
+    def _registrar_ptres(
+        self, qdd: QDDExtraidoDTO, indice: int, row: pd.Series
+    ) -> PtresExtraidoDTO:
+        ptres = PtresExtraidoDTO(
+            codigo=row["ptres"],
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        qdd.ptres[ptres.codigo] = ptres
         return ptres
 
-    def _registrar_pi(self, ptres: dict, indice: int, row: pd.Series) -> dict:
-        pi = {**self._registro(indice, row[1]), "elementos": []}
-        ptres["PIs"].append({row["pi"]: pi})
+    def _registrar_pi(
+        self, ptres: PtresExtraidoDTO, indice: int, row: pd.Series
+    ) -> PlanoInternoExtraidoDTO:
+        pi = PlanoInternoExtraidoDTO(
+            codigo=row["pi"],
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        ptres.PIs.append(pi)
         return pi
 
-    def _registrar_elemento(self, pi: dict, indice: int, row: pd.Series) -> dict:
-        elemento = {**self._registro(indice, row[1]), "itens": []}
-        pi["elementos"].append({row["elemento"]: elemento})
+    def _registrar_elemento(
+        self, pi: PlanoInternoExtraidoDTO, indice: int, row: pd.Series
+    ) -> ElementoExtraidoDTO:
+        codigo = row["elemento"]
+        # O SEOF omite os dois dígitos de desdobramento do elemento.
+        elemento = ElementoExtraidoDTO(
+            codigo=CodigoNaturezaDespesa(f"{codigo}00"),
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        pi.elementos.append(elemento)
         return elemento
 
-    def _registrar_item(self, elemento: dict, indice: int, row: pd.Series) -> None:
-        valor = Decimal(row[1]) if pd.notna(row[1]) else Decimal("0")
+    def _registrar_item(
+        self, elemento: ElementoExtraidoDTO, indice: int, row: pd.Series
+    ) -> None:
+        codigo = row["item"]
+        valor = self._converter_valor(row[1])
 
-        if row["item"] in [
-            list(item_dict.keys())[0] for item_dict in elemento["itens"]
-        ]:
-            for item_dict in elemento["itens"]:
-                if row["item"] in item_dict:
-                    item_dict[row["item"]]["indices"].append(indice)
-                    item_dict[row["item"]]["valor"] += valor
+        for item in elemento.itens:
+            if item.codigo == codigo:
+                item.indices.append(indice)
+                item.valor += valor
+                return
 
-        else:
-            item = self._registro(indice, valor)
-            elemento["itens"].append({row["item"]: item})
+        elemento.itens.append(
+            ItemExtraidoDTO(codigo=codigo, valor=valor, indices=[indice])
+        )
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal | None) -> dict:
-        return {
-            "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
-        }
+    def _converter_valor(valor: Decimal | str | int | float | None) -> Decimal:
+        if valor is None or pd.isna(valor):
+            return Decimal("0")
+        return Decimal(valor)
