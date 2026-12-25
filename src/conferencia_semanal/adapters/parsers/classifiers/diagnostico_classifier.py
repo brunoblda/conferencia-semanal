@@ -9,8 +9,10 @@ from conferencia_semanal.application.dto.qdd_extraido_dto import (
     PlanoInternoExtraidoDTO,
     PtresExtraidoDTO,
     PtresReservaExtraidoDTO,
+    PtresSeofReservaExtraidoDTO,
     QDDExtraidoDTO,
     QDDReservaExtraidoDTO,
+    QDDSeofReservaExtraidoDTO,
 )
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
 from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
@@ -29,7 +31,7 @@ class DiagnosticoClassifier:
 
     def executar_dict(
         self,
-        qdd: dict | QDDExtraidoDTO | QDDReservaExtraidoDTO,
+        qdd: dict | QDDExtraidoDTO | QDDReservaExtraidoDTO | QDDSeofReservaExtraidoDTO,
         tipo_tabela: TipoTabela,
     ) -> None:
         with open(
@@ -52,7 +54,14 @@ class DiagnosticoClassifier:
             dados = {campo.name: getattr(valor, campo.name) for campo in fields(valor)}
             if isinstance(valor, PtresExtraidoDTO):
                 dados["PIs"] = [{pi.codigo: pi} for pi in valor.PIs]
-            elif isinstance(valor, (PlanoInternoExtraidoDTO, PtresReservaExtraidoDTO)):
+            elif isinstance(
+                valor,
+                (
+                    PlanoInternoExtraidoDTO,
+                    PtresReservaExtraidoDTO,
+                    PtresSeofReservaExtraidoDTO,
+                ),
+            ):
                 dados["elementos"] = [
                     {elemento.codigo.valor: elemento} for elemento in valor.elementos
                 ]

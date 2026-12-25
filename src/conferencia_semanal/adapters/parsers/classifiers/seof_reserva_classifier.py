@@ -9,7 +9,16 @@ from conferencia_semanal.adapters.parsers.classifiers.diagnostico_classifier imp
 from conferencia_semanal.adapters.parsers.classifiers.regex_extraction import (
     data_regex_application,
 )
+from conferencia_semanal.application.dto.qdd_extraido_dto import (
+    ElementoExtraidoDTO,
+    ItemExtraidoDTO,
+    PtresSeofReservaExtraidoDTO,
+    QDDSeofReservaExtraidoDTO,
+)
 from conferencia_semanal.application.dto.tipo_tabela import TipoTabela
+from conferencia_semanal.domain.value_objects.codigo_natureza_despesa import (
+    CodigoNaturezaDespesa,
+)
 
 
 class SeofReservaClassifier:
@@ -18,7 +27,7 @@ class SeofReservaClassifier:
         self.diagnosticar = diagnosticar
         self.tipo = TipoTabela.SEOF_RESERVA
 
-    def executar(self, data: pd.DataFrame) -> dict:
+    def executar(self, data: pd.DataFrame) -> QDDSeofReservaExtraidoDTO:
         # A natureza da despesa aparece no fim da descrição de cada item.
         natureza = r"[0-9]\.[0-9]\.[0-9]{2}\.[0-9]{2}\.0{1,2}"
         patterns = {
@@ -28,7 +37,7 @@ class SeofReservaClassifier:
         }
 
         data_regex_applied = data_regex_application(data, patterns)
-        qdd = self._QDD_dict(data_regex_applied)
+        qdd = self._montar_qdd(data_regex_applied)
 
         if self.diagnosticar:
             self.diagnostico.executar_regex(data_regex_applied, self.tipo)
@@ -36,11 +45,10 @@ class SeofReservaClassifier:
 
         return qdd
 
-    def _QDD_dict(self, data: pd.DataFrame) -> dict:
-
-        qdd = {}
-        current_ptres = None
-        current_elemento = None
+    def _montar_qdd(self, data: pd.DataFrame) -> QDDSeofReservaExtraidoDTO:
+        qdd = QDDSeofReservaExtraidoDTO()
+        current_ptres: PtresSeofReservaExtraidoDTO | None = None
+        current_elemento: ElementoExtraidoDTO | None = None
 
         for indice, row in data.iterrows():
             if pd.notna(row["despesas_correntes"]):
@@ -55,14 +63,14 @@ class SeofReservaClassifier:
 
         return qdd
 
-    def _registrar_ptres(self, qdd: dict, data: pd.DataFrame, indice: int):
+    def _registrar_ptres(
+        self, qdd: QDDSeofReservaExtraidoDTO, data: pd.DataFrame, indice: int
+    ) -> PtresSeofReservaExtraidoDTO:
         valor = Decimal("0")
-        texto = None
-        penultimo_indice = indice - 2
-        ultimo_indice = indice - 1
+        nome = None
         upper_pattern = r"^[A-ZÀ-ÖØ-Þ0-9\s._-]+$"
 
-        for indice_anterior in (ultimo_indice, penultimo_indice):
+        for indice_anterior in (indice - 1, indice - 2):
             if indice_anterior not in data.index:
                 continue
             texto_anterior = data.at[indice_anterior, 0]
@@ -73,41 +81,48 @@ class SeofReservaClassifier:
                 continue
             texto_anterior = texto_anterior.strip()
             if re.fullmatch(upper_pattern, texto_anterior):
-                texto = texto_anterior
+                nome = texto_anterior
                 valor = valor_anterior
                 break
 
-        ptres = {**self._registro(indice, valor), "elementos": []}
-        qdd[texto] = ptres
+        ptres = PtresSeofReservaExtraidoDTO(
+            nome=nome,
+            valor=valor,
+            indices=[indice],
+        )
+        qdd.ptres[nome] = ptres
         return ptres
 
-    def _registrar_elemento(self, ptres: dict, indice: int, row: pd.Series) -> dict:
+    def _registrar_elemento(
+        self, ptres: PtresSeofReservaExtraidoDTO, indice: int, row: pd.Series
+    ) -> ElementoExtraidoDTO:
         codigo = row["elemento"]
         if codigo.endswith(".0"):
             codigo += "0"
 
-        valor = Decimal(row[1]) if pd.notna(row[1]) else Decimal("0")
-        registro = self._registro(indice, valor)
-
-        for elemento_dict in ptres["elementos"]:
-            if codigo in elemento_dict:
-                elemento_dict[codigo]["valor"] += valor
-                elemento = elemento_dict[codigo]
+        natureza = CodigoNaturezaDespesa(codigo)
+        valor = self._converter_valor(row[1])
+        for elemento in ptres.elementos:
+            if elemento.codigo == natureza:
+                elemento.valor += valor
                 return elemento
 
-        elemento = {**registro, "itens": []}
-        ptres["elementos"].append({codigo: elemento})
-
+        elemento = ElementoExtraidoDTO(codigo=natureza, valor=valor, indices=[indice])
+        ptres.elementos.append(elemento)
         return elemento
 
-    def _registrar_item(self, elemento: dict, indice: int, row: pd.Series):
-        valor = row[1] if pd.notna(row[1]) else Decimal("0")
-        item = self._registro(indice, valor)
-        elemento["itens"].append({row["item"]: item})
+    def _registrar_item(
+        self, elemento: ElementoExtraidoDTO, indice: int, row: pd.Series
+    ) -> None:
+        item = ItemExtraidoDTO(
+            codigo=row["item"],
+            valor=self._converter_valor(row[1]),
+            indices=[indice],
+        )
+        elemento.itens.append(item)
 
     @staticmethod
-    def _registro(indice: int, valor: Decimal | None) -> dict:
-        return {
-            "indices": [indice],
-            "valor": Decimal(valor) if pd.notna(valor) else Decimal("0"),
-        }
+    def _converter_valor(valor: Decimal | str | int | float | None) -> Decimal:
+        if valor is None or pd.isna(valor):
+            return Decimal("0")
+        return Decimal(valor)
